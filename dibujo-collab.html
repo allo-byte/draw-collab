@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Dibujo Colaborativo</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.x/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#1a1a1a;font-family:system-ui,sans-serif}
+
+#app{display:flex;flex-direction:column;height:100dvh;width:100vw}
+
+/* TOOLBAR */
+#toolbar{display:flex;align-items:center;gap:4px;padding:6px 8px;background:#242424;border-bottom:1px solid #333;flex-wrap:wrap;flex-shrink:0;touch-action:auto}
+.tg{display:flex;align-items:center;gap:3px;padding:0 5px;border-right:1px solid #444}
+.tg:last-child{border-right:none}
+.tbtn{width:36px;height:36px;border-radius:8px;border:1px solid transparent;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:17px;color:#aaa;transition:all .15s;flex-shrink:0}
+.tbtn:hover,.tbtn:active{background:#333;color:#fff}
+.tbtn.active{background:#1d4ed8;border-color:#3b82f6;color:#93c5fd}
+.lbl{font-size:10px;color:#777;margin-right:2px;white-space:nowrap}
+input[type=range]{width:60px;accent-color:#3b82f6;touch-action:auto}
+input[type=color]{width:30px;height:30px;border-radius:50%;border:2px solid #555;cursor:pointer;padding:1px;background:none}
+select{font-size:11px;padding:3px 4px;border-radius:6px;border:1px solid #444;background:#333;color:#ddd;touch-action:auto}
+#color-history{display:flex;gap:3px;flex-wrap:wrap}
+
+/* MAIN */
+#main{display:flex;flex:1;overflow:hidden;position:relative}
+
+/* SIDE */
+#side-left{width:48px;background:#242424;border-right:1px solid #333;display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:4px;overflow-y:auto;touch-action:auto;flex-shrink:0;z-index:10}
+.sidebt{width:36px;height:36px;border-radius:8px;border:1px solid transparent;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;color:#aaa;transition:all .15s;flex-shrink:0}
+.sidebt:active{transform:scale(0.88)}
+.sidebt.active{background:#1d4ed8;border-color:#3b82f6;color:#93c5fd}
+.side-sep{width:30px;height:1px;background:#333;margin:2px 0}
+
+/* CANVAS */
+#canvas-wrap{flex:1;position:relative;overflow:hidden;background:#888;touch-action:none;
+  background-image:linear-gradient(45deg,#777 25%,transparent 25%),linear-gradient(-45deg,#777 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#777 75%),linear-gradient(-45deg,transparent 75%,#777 75%);
+  background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
+#canvas-container{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+.draw-canvas{position:absolute;top:0;left:0;touch-action:none}
+#cursor-canvas{position:absolute;top:0;left:0;pointer-events:none;z-index:100;touch-action:none}
+
+/* SIZE POPUP */
+#size-popup{position:absolute;left:56px;bottom:40px;background:#2a2a2a;border:1px solid #444;border-radius:12px;padding:12px 16px;z-index:300;display:none;min-width:200px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#size-popup.open{display:block}
+#size-popup label{font-size:11px;color:#aaa;display:block;margin-bottom:4px}
+#size-popup .row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+#size-popup input[type=range]{flex:1;touch-action:auto}
+#size-popup span{font-size:12px;color:#ccc;min-width:30px;text-align:right}
+
+/* PANELS */
+.side-panel{position:absolute;top:0;height:100%;width:210px;background:#242424;border-left:1px solid #333;display:flex;flex-direction:column;z-index:200;transition:transform .22s cubic-bezier(.4,0,.2,1);touch-action:auto}
+#panel-collab{right:0;transform:translateX(100%)}
+#panel-collab.open{transform:translateX(0)}
+#panel-layers{left:48px;border-left:none;border-right:1px solid #333;transform:translateX(-110%)}
+#panel-layers.open{transform:translateX(0)}
+
+.panel-header{font-size:11px;font-weight:600;color:#aaa;padding:8px 12px;border-bottom:1px solid #333;letter-spacing:.06em;display:flex;align-items:center;justify-content:space-between}
+.panel-close{background:none;border:none;cursor:pointer;color:#666;font-size:16px;padding:0;line-height:1}
+.panel-close:hover{color:#ccc}
+
+/* LAYERS */
+#layers-list{flex:1;overflow-y:auto;padding:6px;touch-action:auto}
+.layer-item{display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:7px;cursor:pointer;margin-bottom:3px;border:1px solid transparent;font-size:12px;color:#ccc}
+.layer-item:hover{background:#333}
+.layer-item.active{background:#1e3a5f;border-color:#3b82f6}
+.lthumb{width:24px;height:24px;border-radius:4px;border:1px solid #555;background:white;flex-shrink:0}
+.lvis{cursor:pointer;color:#666;font-size:13px;margin-left:auto}
+#layer-actions{padding:8px;border-top:1px solid #333;display:flex;gap:4px;touch-action:auto}
+#layer-actions button{flex:1;padding:5px;font-size:11px;border-radius:6px;border:1px solid #444;background:#333;cursor:pointer;color:#ccc}
+#layer-actions button:active{background:#444}
+
+/* COLLAB PANEL */
+#room-info{padding:10px 12px;border-bottom:1px solid #333}
+#room-code-display{font-size:20px;font-weight:700;letter-spacing:.2em;color:#60a5fa;font-family:monospace}
+.rlabel{font-size:10px;color:#666;margin-bottom:3px;letter-spacing:.04em}
+.room-btns{margin-top:6px;display:flex;gap:4px}
+.room-btns button{font-size:11px;padding:4px 8px;border-radius:5px;border:1px solid #444;background:#333;cursor:pointer;color:#ccc;display:flex;align-items:center;gap:4px}
+.room-btns button:active{background:#444}
+#my-name-wrap{margin-top:8px}
+#my-name-input{width:100%;font-size:12px;padding:4px 8px;border-radius:6px;border:1px solid #444;background:#333;color:#ddd;touch-action:auto}
+
+#users-list{padding:8px 12px;flex:1;overflow-y:auto;touch-action:auto}
+.user-badge{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.user-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.uname{font-size:12px;color:#ddd}
+.utag{font-size:10px;color:#666}
+
+#chat-section{padding:8px 12px;border-top:1px solid #333;touch-action:auto}
+#chat-section h4{font-size:10px;color:#888;margin-bottom:6px;letter-spacing:.05em}
+#chat-msgs{height:90px;overflow-y:auto;font-size:12px;color:#aaa;margin-bottom:6px;touch-action:auto}
+.cmsg{margin-bottom:3px;line-height:1.5;word-break:break-word}
+.cmsg span{font-weight:600}
+#chat-input-wrap{display:flex;gap:4px}
+#chat-input{flex:1;font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid #444;background:#333;color:#ddd;touch-action:auto}
+#chat-send{padding:5px 10px;font-size:13px;border-radius:6px;border:1px solid #444;background:#333;cursor:pointer;color:#ddd}
+
+/* STATUSBAR */
+#statusbar{display:flex;align-items:center;gap:10px;padding:3px 10px;background:#1e1e1e;border-top:1px solid #333;font-size:10px;color:#666;flex-shrink:0;touch-action:auto}
+#statusbar .sep{opacity:.3}
+#conn-status{display:flex;align-items:center;gap:5px;font-size:11px;color:#888}
+.conn-dot{width:7px;height:7px;border-radius:50%;background:#555}
+.conn-dot.on{background:#4ade80}
+.conn-dot.wait{background:#f59e0b}
+.conn-dot.err{background:#f87171}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <div class="tg">
+      <button class="tbtn active" id="tool-brush" title="Pincel"><i class="ti ti-brush"></i></button>
+      <button class="tbtn" id="tool-pencil" title="Lápiz"><i class="ti ti-pencil"></i></button>
+      <button class="tbtn" id="tool-eraser" title="Borrador"><i class="ti ti-eraser"></i></button>
+      <button class="tbtn" id="tool-fill" title="Relleno"><i class="ti ti-paint"></i></button>
+      <button class="tbtn" id="tool-line" title="Línea"><i class="ti ti-minus"></i></button>
+      <button class="tbtn" id="tool-circle" title="Círculo"><i class="ti ti-circle"></i></button>
+      <button class="tbtn" id="tool-rect" title="Rectángulo"><i class="ti ti-square"></i></button>
+    </div>
+    <div class="tg">
+      <input type="color" id="color-pick" value="#ffffff">
+      <div id="color-history"></div>
+    </div>
+    <div class="tg">
+      <span class="lbl">Tam</span>
+      <input type="range" id="size-slider" min="1" max="100" value="12">
+      <span id="size-val" style="font-size:11px;min-width:22px;color:#888">12</span>
+    </div>
+    <div class="tg">
+      <span class="lbl">Op</span>
+      <input type="range" id="opacity-slider" min="1" max="100" value="100">
+      <span id="opacity-val" style="font-size:11px;min-width:28px;color:#888">100%</span>
+    </div>
+    <div class="tg">
+      <select id="brush-type">
+        <option value="round">Redondo</option>
+        <option value="flat">Plano</option>
+        <option value="spray">Spray</option>
+        <option value="watercolor">Acuarela</option>
+        <option value="charcoal">Carboncillo</option>
+      </select>
+    </div>
+    <div class="tg">
+      <button class="tbtn" id="btn-undo" title="Deshacer"><i class="ti ti-arrow-back-up"></i></button>
+      <button class="tbtn" id="btn-redo" title="Rehacer"><i class="ti ti-arrow-forward-up"></i></button>
+      <button class="tbtn" id="btn-clear" title="Limpiar capa"><i class="ti ti-trash"></i></button>
+      <button class="tbtn" id="btn-export" title="Exportar PNG"><i class="ti ti-download"></i></button>
+    </div>
+    <div class="tg" style="border-right:none">
+      <div id="conn-status"><div class="conn-dot wait" id="conn-dot"></div><span id="conn-label">Conectando...</span></div>
+    </div>
+  </div>
+
+  <div id="main">
+    <!-- Barra lateral de herramientas (móvil) -->
+    <div id="side-left">
+      <button class="sidebt active" id="sl-brush"><i class="ti ti-brush"></i></button>
+      <button class="sidebt" id="sl-pencil"><i class="ti ti-pencil"></i></button>
+      <button class="sidebt" id="sl-eraser"><i class="ti ti-eraser"></i></button>
+      <button class="sidebt" id="sl-fill"><i class="ti ti-paint"></i></button>
+      <div class="side-sep"></div>
+      <button class="sidebt" id="sl-line"><i class="ti ti-minus"></i></button>
+      <button class="sidebt" id="sl-circle"><i class="ti ti-circle"></i></button>
+      <button class="sidebt" id="sl-rect"><i class="ti ti-square"></i></button>
+      <div class="side-sep"></div>
+      <button class="sidebt" id="sl-size"><i class="ti ti-adjustments-horizontal"></i></button>
+      <div class="side-sep"></div>
+      <button class="sidebt" id="sl-layers"><i class="ti ti-stack-2"></i></button>
+      <button class="sidebt" id="sl-collab"><i class="ti ti-users"></i></button>
+    </div>
+
+    <!-- Lienzo -->
+    <div id="canvas-wrap">
+      <div id="canvas-container">
+        <canvas id="cursor-canvas"></canvas>
+      </div>
+      <!-- Popup de tamaño para móvil -->
+      <div id="size-popup">
+        <label>Tamaño del pincel</label>
+        <div class="row">
+          <input type="range" id="size-slider2" min="1" max="100" value="12">
+          <span id="size-val2">12</span>
+        </div>
+        <label>Opacidad</label>
+        <div class="row">
+          <input type="range" id="opacity-slider2" min="1" max="100" value="100">
+          <span id="opacity-val2">100%</span>
+        </div>
+        <div style="margin-top:4px">
+          <label style="margin-bottom:4px">Tipo de pincel</label>
+          <select id="brush-type2" style="width:100%;padding:5px;background:#333;border:1px solid #444;border-radius:6px;color:#ddd;font-size:12px;touch-action:auto">
+            <option value="round">Redondo</option>
+            <option value="flat">Plano</option>
+            <option value="spray">Spray</option>
+            <option value="watercolor">Acuarela</option>
+            <option value="charcoal">Carboncillo</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel de capas -->
+    <div class="side-panel" id="panel-layers">
+      <div class="panel-header">CAPAS <button class="panel-close" onclick="togglePanel('layers')"><i class="ti ti-x"></i></button></div>
+      <div id="layers-list"></div>
+      <div id="layer-actions">
+        <button id="btn-add-layer">+ Capa</button>
+        <button id="btn-del-layer">Eliminar</button>
+      </div>
+    </div>
+
+    <!-- Panel colaborativo -->
+    <div class="side-panel" id="panel-collab">
+      <div class="panel-header">SALA EN VIVO <button class="panel-close" onclick="togglePanel('collab')"><i class="ti ti-x"></i></button></div>
+      <div id="room-info">
+        <div class="rlabel">CÓDIGO DE SALA</div>
+        <div id="room-code-display">------</div>
+        <div class="room-btns">
+          <button onclick="copyRoomCode()"><i class="ti ti-copy"></i> Copiar</button>
+          <button onclick="joinRoom()"><i class="ti ti-door-enter"></i> Unirse</button>
+        </div>
+        <div id="my-name-wrap">
+          <div class="rlabel" style="margin-top:8px">TU NOMBRE</div>
+          <input id="my-name-input" type="text" placeholder="Escribe tu nombre...">
+        </div>
+      </div>
+      <div id="users-list">
+        <div style="font-size:10px;color:#555;margin-bottom:6px;letter-spacing:.05em">CONECTADOS</div>
+        <div id="users-inner"></div>
+      </div>
+      <div id="chat-section">
+        <h4>CHAT</h4>
+        <div id="chat-msgs"></div>
+        <div id="chat-input-wrap">
+          <input id="chat-input" type="text" placeholder="Mensaje..." maxlength="120">
+          <button id="chat-send"><i class="ti ti-send"></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="statusbar">
+    <span id="pos-info">X: 0  Y: 0</span>
+    <span class="sep">|</span>
+    <span id="zoom-info">100%</span>
+    <span class="sep">|</span>
+    <span id="layer-info">Capa 1</span>
+    <span class="sep">|</span>
+    <span id="tool-info">Pincel</span>
+  </div>
+</div>
+
+<script type="module">
+const PK = 'pk_dev_OwKhIP5SjYQiDcKRZ607NmZGQ-0Jfjy0ZbUs6Jfzt3hnsX74iUhuXrgue55UUyUy';
+const W = 800, H = 600;
+
+let activeTool = 'brush', brushType = 'round', brushSize = 12, brushOpacity = 1, brushColor = '#ffffff';
+let isDrawing = false, startX = 0, startY = 0, lastX = 0, lastY = 0;
+let zoom = 1, pinchDist = null;
+let undoStack = [], redoStack = [];
+let layers = [], activeLayerIdx = 0;
+let colorHistory = ['#ffffff', '#ff4444', '#44aaff', '#44ff88', '#ffaa00'];
+let myId = 'u_' + Math.random().toString(36).substr(2, 8);
+let myColor = '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+let myName = '';
+let currentRoomId = '';
+let room = null, lbClient = null;
+let remoteCursors = {}, remoteUsers = {};
+let shapeSnap = null;
+
+const wrap = document.getElementById('canvas-container');
+const cursorC = document.getElementById('cursor-canvas');
+const cursorCtx = cursorC.getContext('2d');
+
+// ---- LAYERS ----
+function makeLayer(name) {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H; c.className = 'draw-canvas';
+  c.style.cssText = 'position:absolute;top:0;left:0;touch-action:none';
+  wrap.insertBefore(c, cursorC);
+  return { canvas: c, ctx: c.getContext('2d'), name, visible: true };
+}
+
+function initLayers() {
+  layers = [];
+  layers.push(makeLayer('Capa 1'));
+  activeLayerIdx = 0;
+  renderLayers();
+}
+
+function renderLayers() {
+  const list = document.getElementById('layers-list');
+  list.innerHTML = '';
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const l = layers[i];
+    const d = document.createElement('div');
+    d.className = 'layer-item' + (i === activeLayerIdx ? ' active' : '');
+    const t = document.createElement('canvas'); t.className = 'lthumb'; t.width = 24; t.height = 24;
+    t.getContext('2d').drawImage(l.canvas, 0, 0, 24, 24);
+    const vis = document.createElement('i');
+    vis.className = 'ti ' + (l.visible ? 'ti-eye' : 'ti-eye-off') + ' lvis';
+    vis.onclick = e => { e.stopPropagation(); l.visible = !l.visible; l.canvas.style.display = l.visible ? 'block' : 'none'; renderLayers(); };
+    const nm = document.createElement('span'); nm.textContent = l.name;
+    nm.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    d.append(t, nm, vis);
+    d.onclick = () => { activeLayerIdx = i; renderLayers(); document.getElementById('layer-info').textContent = l.name; rebind(); };
+    list.append(d);
+  }
+}
+
+// ---- UNDO/REDO ----
+function saveUndo() {
+  const s = layers.map(l => { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(l.canvas, 0, 0); return c; });
+  undoStack.push(s); if (undoStack.length > 30) undoStack.shift(); redoStack = [];
+}
+function applySnap(s) { s.forEach((c, i) => { if (layers[i]) { layers[i].ctx.clearRect(0, 0, W, H); layers[i].ctx.drawImage(c, 0, 0); } }); renderLayers(); }
+
+// ---- POSITION ----
+function getPos(e) {
+  const r = layers[activeLayerIdx].canvas.getBoundingClientRect();
+  let cx, cy;
+  if (e.touches && e.touches.length > 0) { cx = e.touches[0].clientX; cy = e.touches[0].clientY; }
+  else if (e.changedTouches && e.changedTouches.length > 0) { cx = e.changedTouches[0].clientX; cy = e.changedTouches[0].clientY; }
+  else { cx = e.clientX; cy = e.clientY; }
+  return { x: (cx - r.left) / zoom, y: (cy - r.top) / zoom };
+}
+
+// ---- DRAWING ----
+function hexToRgb(h) { const r = parseInt(h.slice(1,3),16), g = parseInt(h.slice(3,5),16), b = parseInt(h.slice(5,7),16); return isNaN(r) ? null : {r,g,b}; }
+
+function doLine(ctx, x0, y0, x1, y1, color, size, opacity, type) {
+  if (type === 'spray') {
+    for (let i = 0; i < Math.max(20, size * 5); i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * size;
+      ctx.globalAlpha = opacity * Math.random() * 0.5; ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(x1 + Math.cos(a) * r, y1 + Math.sin(a) * r, 0.8, 0, Math.PI * 2); ctx.fill();
+    } return;
+  }
+  if (type === 'watercolor') {
+    for (let j = 0; j < 3; j++) {
+      ctx.globalAlpha = opacity * 0.15; ctx.strokeStyle = color; ctx.lineWidth = size * (1 + j * .4); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x0 + Math.random()*4-2, y0 + Math.random()*4-2); ctx.lineTo(x1 + Math.random()*4-2, y1 + Math.random()*4-2); ctx.stroke();
+    } return;
+  }
+  if (type === 'charcoal') {
+    for (let j = 0; j < 4; j++) {
+      ctx.globalAlpha = opacity * 0.22; ctx.strokeStyle = color; ctx.lineWidth = size * (0.5 + Math.random() * .8); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x0+Math.random()*size*.4-size*.2, y0+Math.random()*size*.4-size*.2); ctx.lineTo(x1+Math.random()*size*.4-size*.2, y1+Math.random()*size*.4-size*.2); ctx.stroke();
+    } return;
+  }
+  ctx.globalAlpha = opacity; ctx.strokeStyle = color; ctx.fillStyle = color;
+  ctx.lineWidth = size; ctx.lineCap = type === 'flat' ? 'butt' : 'round'; ctx.lineJoin = type === 'flat' ? 'miter' : 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+}
+
+function floodFill(ctx, sx, sy, fc) {
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  const idx = (x, y) => (y * W + x) * 4;
+  const tx = Math.floor(sx), ty = Math.floor(sy), ti = idx(tx, ty);
+  const tr = d[ti], tg = d[ti+1], tb = d[ti+2], ta = d[ti+3];
+  const nc = hexToRgb(fc); if (!nc) return;
+  if (tr === nc.r && tg === nc.g && tb === nc.b) return;
+  const stack = [[tx, ty]], vis = new Uint8Array(W * H);
+  while (stack.length) {
+    const [x, y] = stack.pop();
+    if (x < 0 || x >= W || y < 0 || y >= H || vis[y * W + x]) continue;
+    vis[y * W + x] = 1;
+    const i = idx(x, y);
+    if (d[i]===tr && d[i+1]===tg && d[i+2]===tb && d[i+3]===ta) {
+      d[i]=nc.r; d[i+1]=nc.g; d[i+2]=nc.b; d[i+3]=255;
+      stack.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function drawShape(ctx, type, x0, y0, x1, y1, color, size, opacity) {
+  ctx.globalAlpha = opacity; ctx.strokeStyle = color; ctx.lineWidth = size; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (type === 'line') { ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke(); }
+  else if (type === 'circle') { const rx=(x1-x0)/2,ry=(y1-y0)/2; ctx.ellipse(x0+rx,y0+ry,Math.abs(rx),Math.abs(ry),0,0,Math.PI*2); ctx.stroke(); }
+  else if (type === 'rect') { ctx.rect(x0,y0,x1-x0,y1-y0); ctx.stroke(); }
+}
+
+// ---- CANVAS SIZE ----
+function setupSize() {
+  const sw = W * zoom, sh = H * zoom;
+  wrap.style.width = sw + 'px'; wrap.style.height = sh + 'px';
+  layers.forEach(l => { l.canvas.style.width = sw + 'px'; l.canvas.style.height = sh + 'px'; });
+  cursorC.width = W; cursorC.height = H;
+  cursorC.style.width = sw + 'px'; cursorC.style.height = sh + 'px'; cursorC.style.zIndex = 200;
+}
+
+function rebind() {
+  layers.forEach(l => { l.canvas.onpointerdown = l.canvas.onpointermove = l.canvas.onpointerup = l.canvas.onpointerleave = null; l.canvas.ontouchstart = l.canvas.ontouchmove = l.canvas.ontouchend = null; });
+  const al = layers[activeLayerIdx];
+  al.canvas.onpointerdown = onDown; al.canvas.onpointermove = onMove; al.canvas.onpointerup = onUp; al.canvas.onpointerleave = () => isDrawing = false;
+  al.canvas.ontouchstart = onTouchStart; al.canvas.ontouchmove = onTouchMove; al.canvas.ontouchend = onTouchEnd;
+  layers.forEach((l, i) => l.canvas.style.zIndex = i + 1); cursorC.style.zIndex = 200;
+}
+
+// ---- DRAW EVENTS ----
+function startDraw(p) {
+  startX = p.x; startY = p.y; lastX = p.x; lastY = p.y; isDrawing = true;
+  const ctx = layers[activeLayerIdx].ctx;
+  if (activeTool === 'fill') {
+    saveUndo(); floodFill(ctx, p.x, p.y, brushColor); renderLayers();
+    broadcast({ type: 'fill', x: p.x, y: p.y, color: brushColor, layer: activeLayerIdx }); return;
+  }
+  if (['line','circle','rect'].includes(activeTool)) { const sc = document.createElement('canvas'); sc.width=W; sc.height=H; sc.getContext('2d').drawImage(ctx.canvas,0,0); shapeSnap=sc; }
+  saveUndo();
+  ctx.globalCompositeOperation = activeTool === 'eraser' ? 'destination-out' : 'source-over';
+  if (activeTool === 'brush' || activeTool === 'pencil') doLine(ctx, p.x, p.y, p.x, p.y, brushColor, brushSize, brushOpacity, brushType);
+}
+
+function moveDraw(p) {
+  document.getElementById('pos-info').textContent = `X: ${Math.floor(p.x)}  Y: ${Math.floor(p.y)}`;
+  drawCursor(p.x, p.y);
+  if (room) try { room.updatePresence({ cursor: { x: p.x, y: p.y }, color: myColor, name: myName || 'Anónimo' }); } catch(e) {}
+  if (!isDrawing) return;
+  const ctx = layers[activeLayerIdx].ctx;
+  if (['brush','pencil','eraser'].includes(activeTool)) {
+    ctx.globalCompositeOperation = activeTool === 'eraser' ? 'destination-out' : 'source-over';
+    if (activeTool === 'eraser') { ctx.globalAlpha = brushOpacity; ctx.fillStyle = 'rgba(0,0,0,1)'; ctx.beginPath(); ctx.arc(p.x, p.y, brushSize/2, 0, Math.PI*2); ctx.fill(); }
+    else doLine(ctx, lastX, lastY, p.x, p.y, brushColor, brushSize, brushOpacity, brushType);
+    broadcast({ type: 'draw', x0: lastX, y0: lastY, x1: p.x, y1: p.y, color: brushColor, size: brushSize, opacity: brushOpacity, brush: brushType, tool: activeTool, layer: activeLayerIdx });
+    lastX = p.x; lastY = p.y;
+  } else if (['line','circle','rect'].includes(activeTool) && shapeSnap) {
+    ctx.clearRect(0, 0, W, H); ctx.drawImage(shapeSnap, 0, 0);
+    drawShape(ctx, activeTool, startX, startY, p.x, p.y, brushColor, brushSize, brushOpacity);
+  }
+  renderLayers();
+}
+
+function endDraw(p) {
+  if (!isDrawing) return; isDrawing = false;
+  if (['line','circle','rect'].includes(activeTool) && shapeSnap && p) broadcast({ type: 'shape', shape: activeTool, x0: startX, y0: startY, x1: p.x, y1: p.y, color: brushColor, size: brushSize, opacity: brushOpacity, layer: activeLayerIdx });
+  shapeSnap = null; renderLayers();
+}
+
+function onDown(e) { if (e.button === 2) return; e.preventDefault(); startDraw(getPos(e)); }
+function onMove(e) { e.preventDefault(); moveDraw(getPos(e)); }
+function onUp(e) { e.preventDefault(); endDraw(getPos(e)); }
+
+function onTouchStart(e) {
+  e.preventDefault();
+  if (e.touches.length === 2) { pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); isDrawing = false; return; }
+  if (e.touches.length === 1) { pinchDist = null; startDraw(getPos(e)); }
+}
+function onTouchMove(e) {
+  e.preventDefault();
+  if (e.touches.length === 2 && pinchDist !== null) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    zoom = Math.max(0.25, Math.min(5, zoom + (d - pinchDist) * 0.005)); pinchDist = d; setupSize();
+    document.getElementById('zoom-info').textContent = Math.round(zoom * 100) + '%'; return;
+  }
+  if (e.touches.length === 1) moveDraw(getPos(e));
+}
+function onTouchEnd(e) { e.preventDefault(); if (e.changedTouches[0]) endDraw(getPos(e)); pinchDist = null; }
+
+// ---- CURSOR OVERLAY ----
+function drawCursor(mx, my) {
+  cursorCtx.clearRect(0, 0, W, H);
+  cursorCtx.beginPath(); cursorCtx.arc(mx, my, brushSize/2, 0, Math.PI*2);
+  cursorCtx.strokeStyle = 'rgba(255,255,255,0.7)'; cursorCtx.lineWidth = 1.5; cursorCtx.stroke();
+  cursorCtx.beginPath(); cursorCtx.arc(mx, my, brushSize/2, 0, Math.PI*2);
+  cursorCtx.strokeStyle = 'rgba(0,0,0,0.4)'; cursorCtx.lineWidth = 0.7; cursorCtx.stroke();
+  Object.values(remoteCursors).forEach(c => {
+    if (c.x == null) return;
+    cursorCtx.beginPath(); cursorCtx.arc(c.x, c.y, 8, 0, Math.PI*2); cursorCtx.fillStyle = c.color + 'cc'; cursorCtx.fill();
+    cursorCtx.font = 'bold 12px system-ui'; cursorCtx.fillStyle = c.color; cursorCtx.fillText(c.name, c.x + 11, c.y - 5);
+  });
+}
+
+// ---- TOOL BUTTONS ----
+const toolNames = {brush:'Pincel',pencil:'Lápiz',eraser:'Borrador',fill:'Relleno',line:'Línea',circle:'Círculo',rect:'Rectángulo'};
+document.querySelectorAll('[id^=tool-],[id^=sl-]').forEach(btn => {
+  btn.onclick = () => {
+    const t = btn.id.replace('tool-','').replace('sl-','');
+    if (!Object.keys(toolNames).includes(t)) return;
+    activeTool = t;
+    document.querySelectorAll('[id^=tool-],[id^=sl-]').forEach(b => { if (Object.keys(toolNames).includes(b.id.replace('tool-','').replace('sl-',''))) b.classList.remove('active'); });
+    document.getElementById('tool-' + t)?.classList.add('active');
+    document.getElementById('sl-' + t)?.classList.add('active');
+    document.getElementById('tool-info').textContent = toolNames[t]; rebind();
+  };
+});
+
+document.getElementById('sl-size').onclick = () => document.getElementById('size-popup').classList.toggle('open');
+document.getElementById('sl-layers').onclick = () => togglePanel('layers');
+document.getElementById('sl-collab').onclick = () => togglePanel('collab');
+document.getElementById('canvas-wrap').addEventListener('click', e => { if (!e.target.closest('#size-popup') && e.target.id !== 'sl-size') document.getElementById('size-popup').classList.remove('open'); });
+
+window.togglePanel = name => {
+  const p = document.getElementById('panel-' + name);
+  const other = document.getElementById('panel-' + (name === 'layers' ? 'collab' : 'layers'));
+  other.classList.remove('open'); p.classList.toggle('open');
+};
+
+// Sliders sincronizados
+function syncSize(v) { brushSize = +v; ['','2'].forEach(s => { const el = document.getElementById('size-slider'+s); if(el) el.value = v; const vl = document.getElementById('size-val'+s); if(vl) vl.textContent = v; }); }
+function syncOpacity(v) { brushOpacity = v/100; ['','2'].forEach(s => { const el = document.getElementById('opacity-slider'+s); if(el) el.value = v; const vl = document.getElementById('opacity-val'+s); if(vl) vl.textContent = v+'%'; }); }
+document.getElementById('size-slider').oninput = e => syncSize(e.target.value);
+document.getElementById('size-slider2').oninput = e => syncSize(e.target.value);
+document.getElementById('opacity-slider').oninput = e => syncOpacity(e.target.value);
+document.getElementById('opacity-slider2').oninput = e => syncOpacity(e.target.value);
+document.getElementById('brush-type').onchange = e => { brushType = e.target.value; document.getElementById('brush-type2').value = e.target.value; };
+document.getElementById('brush-type2').onchange = e => { brushType = e.target.value; document.getElementById('brush-type').value = e.target.value; };
+
+const cpick = document.getElementById('color-pick');
+cpick.onchange = e => { brushColor = e.target.value; addColorHist(brushColor); };
+function addColorHist(c) { if (colorHistory[0] === c) return; colorHistory.unshift(c); if (colorHistory.length > 6) colorHistory.pop(); renderColorHist(); }
+function renderColorHist() {
+  const ch = document.getElementById('color-history'); ch.innerHTML = '';
+  colorHistory.forEach(c => { const b = document.createElement('div'); b.style.cssText = `width:22px;height:22px;border-radius:50%;background:${c};cursor:pointer;border:2px solid #555;flex-shrink:0`; b.onclick = () => { brushColor = c; cpick.value = c; }; ch.append(b); });
+}
+renderColorHist();
+
+// Zoom rueda
+document.getElementById('canvas-wrap').addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(0.25, Math.min(5, zoom + (e.deltaY < 0 ? .1 : -.1))); setupSize(); document.getElementById('zoom-info').textContent = Math.round(zoom * 100) + '%'; }, { passive: false });
+
+// Undo/Redo/Clear/Export
+document.getElementById('btn-undo').onclick = () => { if (!undoStack.length) return; const s = undoStack.pop(); const r = layers.map(l => { const c = document.createElement('canvas'); c.width=W; c.height=H; c.getContext('2d').drawImage(l.canvas,0,0); return c; }); redoStack.push(r); applySnap(s); };
+document.getElementById('btn-redo').onclick = () => { if (!redoStack.length) return; const s = redoStack.pop(); const u = layers.map(l => { const c = document.createElement('canvas'); c.width=W; c.height=H; c.getContext('2d').drawImage(l.canvas,0,0); return c; }); undoStack.push(u); applySnap(s); };
+document.getElementById('btn-clear').onclick = () => { saveUndo(); layers[activeLayerIdx].ctx.clearRect(0, 0, W, H); renderLayers(); broadcast({ type: 'clear', layer: activeLayerIdx }); };
+document.getElementById('btn-export').onclick = () => {
+  const f = document.createElement('canvas'); f.width = W; f.height = H; const fc = f.getContext('2d');
+  fc.fillStyle = '#1a1a1a'; fc.fillRect(0, 0, W, H);
+  layers.forEach(l => { if (l.visible) fc.drawImage(l.canvas, 0, 0); });
+  const a = document.createElement('a'); a.href = f.toDataURL('image/png'); a.download = 'dibujo-collab.png'; a.click();
+};
+
+// Layers
+document.getElementById('btn-add-layer').onclick = () => { const n = 'Capa ' + (layers.length + 1); layers.push(makeLayer(n)); activeLayerIdx = layers.length - 1; setupSize(); rebind(); renderLayers(); document.getElementById('layer-info').textContent = n; };
+document.getElementById('btn-del-layer').onclick = () => { if (layers.length === 1) return; layers[activeLayerIdx].canvas.remove(); layers.splice(activeLayerIdx, 1); activeLayerIdx = Math.max(0, activeLayerIdx - 1); rebind(); renderLayers(); };
+
+// Chat
+function addChat(name, msg, color) {
+  const cm = document.getElementById('chat-msgs');
+  const d = document.createElement('div'); d.className = 'cmsg';
+  d.innerHTML = `<span style="color:${color || '#60a5fa'}">${name}</span>: ${msg}`;
+  cm.append(d); cm.scrollTop = cm.scrollHeight;
+}
+const ci = document.getElementById('chat-input');
+document.getElementById('chat-send').onclick = sendChat;
+ci.onkeydown = e => { if (e.key === 'Enter') sendChat(); };
+function sendChat() { const v = ci.value.trim(); if (!v) return; addChat(myName || 'Tú', v, '#60a5fa'); ci.value = ''; broadcast({ type: 'chat', name: myName || 'Tú', msg: v, color: '#60a5fa' }); }
+document.getElementById('my-name-input').oninput = e => { myName = e.target.value; if (room) try { room.updatePresence({ name: myName, color: myColor }); } catch(err) {} renderUsers(); };
+
+// Users
+function renderUsers() {
+  const ui = document.getElementById('users-inner'); ui.innerHTML = '';
+  [{ id: myId, name: myName || 'Tú (anónimo)', color: myColor, you: true }, ...Object.values(remoteUsers)].forEach(u => {
+    const d = document.createElement('div'); d.className = 'user-badge';
+    const dot = document.createElement('div'); dot.className = 'user-dot'; dot.style.background = u.color;
+    const nm = document.createElement('div'); nm.innerHTML = `<div class="uname">${u.name}</div>${u.you ? '<div class="utag">Tú</div>' : ''}`;
+    d.append(dot, nm); ui.append(d);
+  });
+}
+
+// Connection
+function setConn(st) {
+  const dot = document.getElementById('conn-dot'), lbl = document.getElementById('conn-label');
+  if (st === 'connected') { dot.className = 'conn-dot on'; lbl.textContent = 'Conectado'; }
+  else if (st === 'connecting') { dot.className = 'conn-dot wait'; lbl.textContent = 'Conectando...'; }
+  else { dot.className = 'conn-dot err'; lbl.textContent = 'Sin conexión'; }
+}
+
+function broadcast(evt) { if (room) try { room.broadcastEvent(evt); } catch(e) {} }
+
+window.copyRoomCode = () => { navigator.clipboard?.writeText(currentRoomId); addChat('Sistema', `Código "${currentRoomId}" copiado`, '#888'); };
+window.joinRoom = () => { const code = prompt('Ingresa el código de sala:'); if (code?.trim()) enterRoom(code.trim().toUpperCase()); };
+
+async function enterRoom(roomId) {
+  if (room) try { lbClient.leave(roomId); } catch(e) {}
+  currentRoomId = roomId;
+  document.getElementById('room-code-display').textContent = roomId;
+  setConn('connecting');
+  addChat('Sistema', `Entrando a sala: ${roomId}`, '#888');
+  try {
+    const { createClient } = await import('https://esm.sh/@liveblocks/client@2.24.2');
+    lbClient = createClient({ publicApiKey: PK });
+    room = lbClient.enterRoom(roomId, { initialPresence: { cursor: null, name: myName || 'Anónimo', color: myColor } });
+    room.subscribe('connection', s => {
+      if (s === 'connected') { setConn('connected'); addChat('Sistema', '¡Conectado! Comparte el código con tus amigos 🎨', '#4ade80'); }
+      else if (s === 'connecting') setConn('connecting');
+      else setConn('error');
+    });
+    room.subscribe('others', others => {
+      remoteUsers = {}; remoteCursors = {};
+      others.toArray().forEach(o => {
+        const p = o.presence;
+        remoteUsers[o.id] = { id: o.id, name: p.name || 'Anónimo', color: p.color || '#999' };
+        if (p.cursor) remoteCursors[o.id] = { x: p.cursor.x, y: p.cursor.y, name: p.name || 'Anónimo', color: p.color || '#999' };
+      });
+      renderUsers();
+    });
+    room.subscribe('event', ({ event: e }) => {
+      if (e.type === 'draw') { const ctx = layers[e.layer]?.ctx; if (!ctx) return; ctx.globalCompositeOperation = e.tool === 'eraser' ? 'destination-out' : 'source-over'; doLine(ctx, e.x0, e.y0, e.x1, e.y1, e.color, e.size, e.opacity, e.brush); renderLayers(); }
+      else if (e.type === 'shape') { const ctx = layers[e.layer]?.ctx; if (!ctx) return; drawShape(ctx, e.shape, e.x0, e.y0, e.x1, e.y1, e.color, e.size, e.opacity); renderLayers(); }
+      else if (e.type === 'fill') { const ctx = layers[e.layer]?.ctx; if (!ctx) return; floodFill(ctx, e.x, e.y, e.color); renderLayers(); }
+      else if (e.type === 'clear') { const ctx = layers[e.layer]?.ctx; if (!ctx) return; ctx.clearRect(0, 0, W, H); renderLayers(); }
+      else if (e.type === 'chat') addChat(e.name, e.msg, e.color);
+    });
+  } catch(err) { setConn('error'); addChat('Sistema', 'Error: ' + err.message, '#f87171'); }
+}
+
+// ---- INIT ----
+initLayers(); setupSize(); rebind(); renderUsers();
+const initRoom = Math.random().toString(36).substr(2, 6).toUpperCase();
+enterRoom(initRoom);
+</script>
+</body>
+</html>
